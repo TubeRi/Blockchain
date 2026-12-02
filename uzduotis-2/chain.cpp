@@ -18,6 +18,19 @@ std::string blockHash(const Block& block) {
     return hash(serialize(block.header));
 }
 
+unsigned hexDigit(char digit) {
+    return static_cast<unsigned>(digit <= '9' ? digit - '0' : digit - 'a' + 10);
+}
+
+std::string merkleParent(std::string_view left, std::string_view right) {
+    std::array<unsigned char, 64> bytes{};
+    for (std::size_t i = 0; i < 32; ++i) {
+        bytes[i] = static_cast<unsigned char>(16 * hexDigit(left[2 * i]) + hexDigit(left[2 * i + 1]));
+        bytes[32 + i] = static_cast<unsigned char>(16 * hexDigit(right[2 * i]) + hexDigit(right[2 * i + 1]));
+    }
+    return hash({reinterpret_cast<const char*>(bytes.data()), bytes.size()});
+}
+
 void saveInitialState(const std::vector<User>& users, const std::string& path) {
     std::ofstream file(path, std::ios::binary);
     file << "name,public_key,balance\n";
@@ -97,15 +110,31 @@ Ledger start(const std::vector<User>& users) {
         }
     }
     total(ledger.state.balances);
-    ledger.blocks.push_back({{std::string(64, '0'), GenesisTime, 1, hash(""), 0, 0}, {}});
+    ledger.blocks.push_back({{std::string(64, '0'), GenesisTime, BlockVersion, txRoot({}), 0, 0}, {}});
     return ledger;
 }
 
 std::string txRoot(const std::vector<Transaction>& transactions) {
-    std::string ids;
-    ids.reserve(transactions.size() * 64);
-    for (const auto& tx : transactions) ids += tx.id;
-    return hash(ids);
+    if (transactions.empty()) return hash("");
+
+    std::vector<std::string> level;
+    level.reserve(transactions.size());
+    for (const auto& tx : transactions) {
+        if (tx.id.size() != 64 || !isHex(tx.id)) {
+            throw std::invalid_argument("Neteisingas Merkle lapo ID");
+        }
+        level.push_back(tx.id);
+    }
+    while (level.size() > 1) {
+        std::vector<std::string> parents;
+        parents.reserve((level.size() + 1) / 2);
+        for (std::size_t i = 0; i < level.size(); i += 2) {
+            const auto& right = i + 1 < level.size() ? level[i + 1] : level[i];
+            parents.push_back(merkleParent(level[i], right));
+        }
+        level = std::move(parents);
+    }
+    return level.front();
 }
 
 std::string checkIdentity(const Transaction& tx, const State& state) {
@@ -144,7 +173,7 @@ Block candidate(const Ledger& ledger, const std::vector<Transaction>& pool, std:
     std::vector<std::size_t> order(pool.size());
     std::iota(order.begin(), order.end(), 0);
     Block result{{blockHash(ledger.blocks.back()),
-                  ledger.blocks.back().header.timestamp + 1, 1, {}, 0, Difficulty}, {}};
+                  ledger.blocks.back().header.timestamp + 1, BlockVersion, {}, 0, Difficulty}, {}};
     for (std::size_t i = 0; i < order.size() && result.transactions.size() < BlockLimit; ++i) {
         const auto j = i + randomBelow(rng, order.size() - i);
         std::swap(order[i], order[j]);
@@ -169,12 +198,40 @@ void mine(Block& block, Search& search, std::uint64_t budget) {
     search.elapsed += std::chrono::steady_clock::now() - began;
 }
 
+Candidates makeCandidates(const Ledger& ledger, const std::vector<Transaction>& pool, std::mt19937_64& rng) {
+    Candidates candidates{};
+    for (auto& entry : candidates) entry = {candidate(ledger, pool, rng), {}};
+    return candidates;
+}
+
+std::optional<std::size_t> mineCandidates(Candidates& candidates) {
+    for (std::uint64_t spent = 0; spent < SearchLimit; spent += RoundBudget) {
+        const auto budget = std::min(RoundBudget, SearchLimit - spent);
+        bool hasCandidate = false;
+        std::optional<std::size_t> winner;
+        for (std::size_t i = 0; i < candidates.size(); ++i) {
+            auto& entry = candidates[i];
+            if (entry.block.transactions.empty()) continue;
+            hasCandidate = true;
+            mine(entry.block, entry.search, budget);
+            if (entry.search.found && (!winner || entry.search.attempts < candidates[*winner].search.attempts)) {
+                winner = i;
+            }
+        }
+        if (winner || !hasCandidate) return winner;
+    }
+    return std::nullopt;
+}
+
 std::string accept(Ledger& ledger, const Block& block) {
     const auto& header = block.header;
     if (header.previousHash != blockHash(ledger.blocks.back())) return "neteisingas prev_hash";
-    if (header.version != 1 || header.difficulty != Difficulty) return "neteisinga versija arba sudetingumas";
+    if (header.version != BlockVersion || header.difficulty != Difficulty) return "neteisinga versija arba sudetingumas";
     if (header.timestamp != ledger.blocks.back().header.timestamp + 1) return "neteisinga laiko zyma";
     if (block.transactions.empty() || block.transactions.size() > BlockLimit) return "neteisingas transakciju skaicius";
+    for (const auto& tx : block.transactions) {
+        if (tx.id.size() != 64 || !isHex(tx.id)) return "neteisingas transakcijos ID formatas";
+    }
     if (header.root != txRoot(block.transactions)) return "neteisingas tx_root";
     if (!matchesDifficulty(blockHash(block), Difficulty)) return "neteisingas PoW";
 
@@ -224,18 +281,29 @@ void run(const std::vector<User>& users, const std::vector<Transaction>& payment
 
     bool miningLimit = false;
     while (!pool.empty()) {
-        auto block = candidate(ledger, pool, rng);
-        if (block.transactions.empty()) break;
-        Search search;
-        mine(block, search, 1000000);
-        if (!search.found) {
+        auto candidates = makeCandidates(ledger, pool, rng);
+        if (std::all_of(candidates.begin(), candidates.end(), [](const Candidate& entry) {
+                return entry.block.transactions.empty();
+            })) break;
+        const auto winner = mineCandidates(candidates);
+        for (std::size_t i = 0; i < candidates.size(); ++i) {
+            const auto& entry = candidates[i];
+            out << "Kandidatas #" << i + 1 << " blokui #" << ledger.blocks.size()
+                << " tx=" << entry.block.transactions.size()
+                << " bandymai=" << entry.search.attempts
+                << " kasimo_s=" << std::chrono::duration<double>(entry.search.elapsed).count()
+                << " pow=" << (entry.search.found ? "taip" : "ne")
+                << " laimetojas=" << (winner && *winner == i ? "taip" : "ne") << '\n';
+        }
+        if (!winner) {
             miningLimit = true;
-            out << "Sustabdyta paieska: PoW nerastas per " << search.attempts << " bandymu.\n";
+            out << "PoW nerastas per " << SearchLimit << " bandymu vienam kandidatui.\n";
             break;
         }
-        const auto reason = accept(ledger, block);
+        const auto& entry = candidates[*winner];
+        const auto reason = accept(ledger, entry.block);
         if (!reason.empty()) throw std::runtime_error("Iskastas blokas atmestas: " + reason);
-        printBlock(out, ledger.blocks.size() - 1, block, search);
+        printBlock(out, ledger.blocks.size() - 1, entry.block, entry.search);
         pool.erase(std::remove_if(pool.begin(), pool.end(), [&](const Transaction& tx) {
             return ledger.state.confirmed.count(tx.id) != 0;
         }), pool.end());

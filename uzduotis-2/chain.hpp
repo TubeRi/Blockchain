@@ -1,8 +1,10 @@
 #pragma once
+#include <array>
 #include <chrono>
 #include <cstdint>
 #include <iosfwd>
 #include <map>
+#include <optional>
 #include <random>
 #include <set>
 #include <string>
@@ -15,6 +17,10 @@ using Balances = std::map<std::string, Money>;
 constexpr auto GenesisTime = 1792022400;
 constexpr unsigned Difficulty = 3;
 constexpr std::size_t BlockLimit = 100;
+constexpr unsigned BlockVersion = 2;
+constexpr std::size_t CandidateCount = 5;
+constexpr std::uint64_t RoundBudget = 1024;
+constexpr std::uint64_t SearchLimit = 1000000;
 
 struct User {
     std::string name;
@@ -59,6 +65,13 @@ struct Search {
     std::chrono::steady_clock::duration elapsed{};
 };
 
+struct Candidate {
+    Block block;
+    Search search;
+};
+
+using Candidates = std::array<Candidate, CandidateCount>;
+
 std::string hash(std::string_view bytes);
 std::string serialize(const Transaction& tx);
 std::string serialize(const Header& header);
@@ -75,6 +88,8 @@ std::string admit(const Transaction& tx, const State& state, const std::set<std:
 Block candidate(const Ledger& ledger, const std::vector<Transaction>& pool, std::mt19937_64& rng);
 bool matchesDifficulty(std::string_view digest, unsigned difficulty);
 void mine(Block& block, Search& search, std::uint64_t budget);
+Candidates makeCandidates(const Ledger& ledger, const std::vector<Transaction>& pool, std::mt19937_64& rng);
+std::optional<std::size_t> mineCandidates(Candidates& candidates);
 std::string accept(Ledger& ledger, const Block& block);
 void printBlock(std::ostream& out, std::size_t height, const Block& block, const Search& search);
 void run(const std::vector<User>& users, const std::vector<Transaction>& payments,
