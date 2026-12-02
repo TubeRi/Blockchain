@@ -1,11 +1,8 @@
-// hash2.cpp - four FNV-1a lanes with a final mixing stage
-#include <cstdint>
-#include <fstream>
-#include <iostream>
-#include <sstream>
-#include <vector>
+#include "chain.hpp"
 #include <iomanip>
+#include <sstream>
 
+namespace {
 // Four 64-bit lanes process bytes independently. Each starts differently and mixes
 // with a different prime, so they don't all produce the same pattern.
 const uint64_t OFFSET[4] = {
@@ -63,31 +60,11 @@ std::string toHex(const uint64_t lanes[4]) {
     return out.str();
 }
 
-int main(int argc, char* argv[]) {
-    std::vector<unsigned char> data;
+}
 
-    if (argc >= 2) {
-        // Read from a file, exactly as-is (binary mode).
-        std::ifstream file(argv[1], std::ios::binary);
-        if (!file) {
-            std::cerr << "Could not open file: " << argv[1] << "\n";
-            return 1;
-        }
-        char c;
-        while (file.get(c)) data.push_back(static_cast<unsigned char>(c));
-    } else {
-        // Read from stdin, exactly as-is.
-        char c;
-        while (std::cin.get(c)) data.push_back(static_cast<unsigned char>(c));
-    }
-
-    if (data.size() > 100 * 1024 * 1024) { // 100 MB limit
-        std::cerr << "Input too large.\n";
-        return 1;
-    }
-
+std::string chain::hash(std::string_view bytes) {
+    std::vector<unsigned char> data(bytes.begin(), bytes.end());
     uint64_t lanes[4];
     hashBytes(data, lanes);
-    std::cout << toHex(lanes) << "\n";
-    return 0;
+    return toHex(lanes);
 }
