@@ -31,6 +31,17 @@ std::string merkleParent(std::string_view left, std::string_view right) {
     return hash({reinterpret_cast<const char*>(bytes.data()), bytes.size()});
 }
 
+std::string checkFunds(Money available, Money receiverBalance, Money amount) {
+    if (available < amount) {
+        return "nepakanka lesu (turima=" + std::to_string(available)
+               + ", reikia=" + std::to_string(amount) + ")";
+    }
+    if (receiverBalance > std::numeric_limits<Money>::max() - amount) {
+        return "gavejo balanso perpildymas";
+    }
+    return {};
+}
+
 void saveInitialState(const std::vector<User>& users, const std::string& path) {
     std::ofstream file(path, std::ios::binary);
     file << "name,public_key,balance\n";
@@ -153,8 +164,8 @@ std::string apply(const Transaction& tx, State& state) {
     if (!reason.empty()) return reason;
     auto& from = state.balances.at(tx.sender);
     auto& to = state.balances.at(tx.receiver);
-    if (from < tx.amount) return "nepakanka lesu";
-    if (to > std::numeric_limits<Money>::max() - tx.amount) return "gavejo balanso perpildymas";
+    const auto fundsReason = checkFunds(from, to, tx.amount);
+    if (!fundsReason.empty()) return fundsReason;
     state.confirmed.insert(tx.id);
     from -= tx.amount;
     to += tx.amount;
@@ -226,19 +237,26 @@ std::optional<std::size_t> mineCandidates(Candidates& candidates) {
 std::string accept(Ledger& ledger, const Block& block) {
     const auto& header = block.header;
     if (header.previousHash != blockHash(ledger.blocks.back())) return "neteisingas prev_hash";
-    if (header.version != BlockVersion || header.difficulty != Difficulty) return "neteisinga versija arba sudetingumas";
+    if (header.version != BlockVersion) return "neteisinga bloko versija";
+    if (header.difficulty != Difficulty) return "neteisingas sudetingumas";
     if (header.timestamp != ledger.blocks.back().header.timestamp + 1) return "neteisinga laiko zyma";
     if (block.transactions.empty() || block.transactions.size() > BlockLimit) return "neteisingas transakciju skaicius";
-    for (const auto& tx : block.transactions) {
-        if (tx.id.size() != 64 || !isHex(tx.id)) return "neteisingas transakcijos ID formatas";
+    for (std::size_t i = 0; i < block.transactions.size(); ++i) {
+        const auto& id = block.transactions[i].id;
+        if (id.size() != 64 || !isHex(id)) {
+            return "transakcija pozicijoje " + std::to_string(i + 1) + ": neteisingas ID formatas";
+        }
     }
     if (header.root != txRoot(block.transactions)) return "neteisingas tx_root";
     if (!matchesDifficulty(blockHash(block), Difficulty)) return "neteisingas PoW";
 
     auto next = ledger.state;
-    for (const auto& tx : block.transactions) {
+    for (std::size_t i = 0; i < block.transactions.size(); ++i) {
+        const auto& tx = block.transactions[i];
         const auto reason = apply(tx, next);
-        if (!reason.empty()) return "transakcija " + tx.id + ": " + reason;
+        if (!reason.empty()) {
+            return "transakcija pozicijoje " + std::to_string(i + 1) + " (ID " + tx.id + "): " + reason;
+        }
     }
     if (total(next.balances) != total(ledger.state.balances)) return "pasikeite lesu suma";
     ledger.blocks.push_back(block);
@@ -311,7 +329,10 @@ void run(const std::vector<User>& users, const std::vector<Transaction>& payment
 
     for (const auto& tx : pool) {
         auto reason = checkIdentity(tx, ledger.state);
-        if (reason.empty() && ledger.state.balances.at(tx.sender) < tx.amount) reason = "nepakanka lesu";
+        if (reason.empty()) {
+            reason = checkFunds(ledger.state.balances.at(tx.sender),
+                                ledger.state.balances.at(tx.receiver), tx.amount);
+        }
         if (reason.empty()) reason = miningLimit ? "pasiektas PoW paieskos limitas" : "nepatenka i kandidata";
         out << "Liko fonde #" << tx.sequence << ' ' << tx.id << ": " << reason << '\n';
     }

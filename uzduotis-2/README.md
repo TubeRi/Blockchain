@@ -1,4 +1,4 @@
-# 2 užduotis – supaprastinta blokų grandinė v0.2
+# 2 užduotis – supaprastinta blokų grandinė v0.3
 
 Individuali vieno proceso C++17 simuliacija. Programa sugeneruoja vartotojus bei transakcijas, sudaro kandidatus, ieško darbo įrodymo (PoW), tikrina blokus ir atnaujina balansus juos priėmusi.
 
@@ -47,19 +47,57 @@ Maišos šaltinis – [1 užduoties `hash2.cpp` iš repozitorijos `TubeRi/Blockc
 
 Visi kandidatai kuriami ir kasami viename procese. Viena programa turi vienintelę patvirtintą būseną ir pagal nustatytą taisyklę pasirenka vieną bloką. P2P tinklas, mazgų tarpusavio susitarimas ir grandinės persitvarkymas nemodeliuojami.
 
-## Patikra ir rezultatai
+## Bendras teisingumo testų rinkinys
 
-| Testas | Patikrinta savybė |
-| --- | --- |
-| Galiojantis mokėjimas ir nepilnas blokas | Teisingi balansai, ta pati bendra lėšų suma, vienas įskaitymas. |
-| Nežinomas gavėjas, nulinė ar neigiama suma, pakeistas ID | Fondas atmeta netinkamas transakcijas. |
-| Du mokėjimai iš vieno balanso | Kandidatas nevykdo abiejų mokėjimų, jei jų suma viršija balansą. Blokas su tokia seka atmetamas. |
-| Dublikatas fonde, bloke arba grandinėje | Pakartotinis įskaitymas negalimas. |
-| Pakeistas turinys, `prev_hash`, netinkamas PoW ar sumažintas sudėtingumas | Blokas atmetamas ir patvirtinta būsena išlieka tokia pati. |
-| Merkle medis su 0, 1, 2, 3 ir 5 lapais | Patikrintas dvejetainis vaikų kodavimas, nelyginio mazgų skaičiaus tvarkymas, tvarkos ir transakcijos pakeitimo poveikis. |
-| Penki kandidatai ir bandymų biudžetas | Patikrinta bendra ankstesnio bloko nuoroda, paieškos tęsimas nuo kito `nonce`, laimėtojo taisyklė ir nelaimėjusių kandidatų būsenų atskyrimas. |
+| Scenarijus | Laukiama savybė | v0.2 | v0.3 |
+| --- | --- | --- | --- |
+| Galiojantis mokėjimas ir nepilnas blokas | Balansai teisingi, lėšų suma nekinta, mokėjimas įtraukiamas vieną kartą. | Praėjo | Praėjo |
+| Nežinomas gavėjas, nulinė ar neigiama suma, pakeistas ID | Fondas atmeta netinkamas transakcijas. | Praėjo | Praėjo |
+| Du mokėjimai iš vieno balanso | Kandidatas vykdo mokėjimus eilės tvarka, blokas su bendrai neįvykdoma seka atmetamas. | Praėjo | Praėjo |
+| Pasikartojantis ID fonde, bloke arba grandinėje | Pakartotinis įskaitymas negalimas. | Praėjo | Praėjo |
+| Pakeistas turinys, neteisingas `prev_hash`, netinkamas PoW arba sumažintas sudėtingumas | Blokas atmetamas nepakeitus būsenos. Papildomai patikrinta, kad galiojantis PoW nepadaro netinkamo `prev_hash` priimtino. | Praėjo | Praėjo |
+| Merkle medis su 0, 1, 2, 3 ir 5 lapais | Tikrinamas dvejetainis vaikų kodavimas, nelyginio mazgo dubliavimas ir transakcijų turinio bei tvarkos poveikis šakniai. | Praėjo | Praėjo |
+| Penki kandidatai ir bandymų biudžetas | Kandidatai remiasi tuo pačiu ankstesniu bloku, PoW paieška tęsiasi nuo kito `nonce`, tik laimėtojas paveikia būseną. | Praėjo | Praėjo |
+| Atidėtas mokėjimas tarp dviejų blokų | A su nuliniu balansu negali sumokėti B 50. Priėmus atskirą bloką su C → A mokėjimu už 100, atidėtas mokėjimas priimamas kitame bloke. Galutiniai A, B ir C balansai yra 50, 50 ir 100. | Praėjo | Praėjo |
 
-Mažajame pavyzdyje su seed `1701` kandidatas Nr. 2 laimėjo po 44 bandymų. Po bloko priėmimo A turėjo 40, B – 75, C – 235 vienetus. Fonde liko vienas mokėjimas dėl lėšų stokos.
+## Trijų versijų palyginimas
+
+| Sritis | v0.1 | v0.2 | v0.3 |
+| --- | --- | --- | --- |
+| Git atskaita | `e04ed1e2444f4228a1e2294dfb0b4b604fababbc` | `c74751c9254b9b77b66e2f2b99410366e47e5043` | Ši projekto versija |
+| Transakcijų šaknis | Sujungtų transakcijų ID teksto maiša. | Merkle medis, vidiniuose mazguose maišomi iš hex atkurti baitai. | Tas pats Merkle formatas. |
+| Bloko formato numeris | `1`. | `2`. | `2`, nes v0.3 nekeičia bloko formato. |
+| PoW ir atranka | Kasamas vienas kandidatas, pradžia nuo `nonce=0`, reikia bent trijų pradinių hex nulių. | Penki kandidatai, po 1 024 bandymus per raundą ir iki 1 000 000 vienam kandidatui. Laimi mažiausiai bandymų turintis sprendimas, lygiąsias lemia kandidato numeris. | Tas pats kasimas ir laimėtojo taisyklė. |
+| Validavimas | Tikrinamas fondas, kandidato balansai ir visas blokas prieš jį priimant. | Papildomai tikrinama Merkle šaknis, kandidatų būsenos viena nuo kitos izoliuotos. | Finansinė patikra naudojama ir vykdant mokėjimą, ir aiškinant, kodėl jis liko fonde. Atskirti formato versijos ir sudėtingumo pranešimai, klaidose rodoma transakcijos vieta bloke. |
+| Testai | Tos versijos baziniai testai. | Merkle, penkių kandidatų ir papildomi neigiami testai. | Didesnė testų aprėptis su atidėtu mokėjimu ir netinkama bloko nuoroda iškasus tinkamą PoW. |
+
+### Atkūrimas ir palyginimo ataskaita
+
+Iš repozitorijos šaknies VS Code PowerShell terminale paleisk:
+
+```powershell
+powershell -NoProfile -File .\uzduotis-2\compare.ps1
+```
+
+[compare.ps1](compare.ps1) išskleidžia fiksuotas v0.1 ir v0.2 versijas iš Git istorijos į laikiną aplanką, o v0.3 ima iš dabartinio katalogo. Visoms naudoja `g++`, C++17 ir tas pačias kompiliavimo parinktis. v0.1 vykdomi jos originalūs testai. v0.2 ir v0.3 kompiliuojamas **tas pats** dabartinis `tests.cpp` su atitinkamos versijos grandinės kodu. Abiem scenarijams naudojamas seed `1701`, tos pačios pradinių balansų bei transakcijų generavimo taisyklės ir `difficulty = 3`. Skriptas išsaugo testų žurnalus, konsolės išvestis ir pradinių balansų CSV.
+
+v0.2 ir v0.3 išvestys lyginamos eilutė po eilutės pašalinus kasimo bei bendro laiko rodmenis, CSV kelią ir naują balanso detalę. Pradinių balansų CSV palyginami pagal failų maišas. Naujas balanso pranešimas tikrinamas atskirai mažajame scenarijuje. Palyginimas atliktas „Windows“ aplinkoje su MSYS2 `g++ 15.2.0`.
+
+| Rodiklis | v0.1 | v0.2 | v0.3 |
+| --- | ---: | ---: | ---: |
+| Mažasis scenarijus, įtraukta / atmesta / liko iš 5 įrašų | 2 / 2 / 1 | 2 / 2 / 1 | 2 / 2 / 1 |
+| Mažasis scenarijus, galutiniai A / B / C balansai | 30 / 145 / 175 | 40 / 75 / 235 | 40 / 75 / 235 |
+| Mažasis scenarijus, lėšų suma prieš ir po | 350 | 350 | 350 |
+| Pilnas scenarijus, priimti blokai be genesis | 100 | 100 | 100 |
+| Pilnas scenarijus, įtraukta / atmesta / liko iš 10 000 įrašų | 9 999 / 0 / 1 | 9 999 / 0 / 1 | 9 999 / 0 / 1 |
+| Pilnas scenarijus, iškasti arba tikrinti kandidatai | 100 | 500 | 500 |
+| Pilnas scenarijus, lėšų suma prieš ir po | 508 030 258 | 508 030 258 | 508 030 258 |
+
+v0.1 mažajame scenarijuje įtraukia A mokėjimą B už 70. v0.2 ir v0.3 laimėjęs kandidatas įtraukia A mokėjimą C už 60. Abiem atvejais C mokėjimas B už 25 įtraukiamas, o kitas A mokėjimas lieka fonde. Skirtumą lemia kandidato atranka, o bendra lėšų suma išlieka 350.
+
+v0.2 ir v0.3 mažajame scenarijuje penki kandidatai iš viso atliko 4 140 PoW bandymų. Pilname scenarijuje 500 kandidatų atliko 551 754 bandymus. Tarp v0.2 ir v0.3 sutapo kandidatų laimėtojai, bandymų skaičiai, visi blokų hash ir Merkle šaknys, pradinių balansų CSV bei transakcijų suvestinės. v0.3 pagerina diagnostiką ir testų aprėptį. Spartos pagerėjimas nevertintas.
+
+### v0.3 konsolės pavyzdys
 
 ```text
 Kandidatas #2 blokui #1 tx=2 bandymai=44 kasimo_s=4.49e-05 pow=taip laimetojas=taip
@@ -67,17 +105,23 @@ Blokas #1 tx=2 timestamp=1792022401 version=2 difficulty=3 nonce=43 bandymai=44 
   prev_hash=e0a73fda0463ea11473ad745533f8e23506d886e4f054aaaa3f10f891415070e
   tx_root=f07c0c7558dd9d79e8cfd039f815f7638c3e4a70659d71e70a881152a9a730a5
   hash=000fd4d2d7e9386559f78bbcc99a77e6f0291d151abc7e40d5071c9ec5a57d97
+Liko fonde #1 56abf4ae5d00457bf146c24ae475f64b2b6730c8ad26661a83bf8fdf21488ba2: nepakanka lesu (turima=40, reikia=70)
 ```
 
-| Scenarijus | Vartotojai | Sugeneruota | Blokai be genesis | Įtraukta | Atmesta | Liko | Pradinė ir galutinė suma |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Mažasis | 3 | 5 | 1 | 2 | 2 | 1 | 350 |
-| Pilnas, seed 1701 | 1 000 | 10 000 | 100 | 9 999 | 0 | 1 | 508 030 258 |
+Kasimo laikai pavyzdyje iliustraciniai. Tikrinami duomenys atkartojami naudojant nurodytą seed.
 
-Pilname bandyme 500 kandidatų iš viso atliko 551 754 PoW bandymus. Viename matavime kandidatų kasimo laikų suma buvo apie 0,56 s, o visas vykdymas truko apie 1,42 s. Du pilni paleidimai su tuo pačiu seed turėjo identiškus pradinius balansus, kandidatų rezultatus ir blokų maišas. Laiko rodmenys priklauso nuo aplinkos. Greičio palyginimas šiame etape neatliktas.
+## DI naudojimas ir sprendimai
 
-## Versijos ir DI naudojimas
+Darbas individualus. Naudotas įrankis – „ChatGPT Codex“, 2026-12-02. DI naudotas kuriant v0.1 ir v0.2, taip pat atskirame v0.3 tobulinimo etape. v0.2 atskaita užfiksuota prieš v0.3 pakeitimus.
 
-v0.1 atskaitos commitas yra `e04ed1e`. Jame įgyvendinta bazinė grandinė su transakcijų ID junginio maiša ir vienu kandidatu. Kuriant v0.1 naudotas „ChatGPT Codex“.
+| Etapas | Užklausa ir atliktas darbas |
+| --- | --- |
+| v0.1 | „sukuriau nauja brancha 2uzd, atlik 2uzd mano naujame branche“, patikslinta „Kol kas atlik tik v0.1“. Sukurta C++ vieno proceso grandinė, integruota 1 užduoties maiša, pridėtas mažasis scenarijus ir baziniai testai. |
+| v0.2 | „gerai, dabar atlik v0.2“. Pridėtas Merkle medis, išplėstas validavimas, įgyvendinta penkių kandidatų paieška ir patikrintas determinizmas. |
+| v0.3 | „2zud v0.2 jau yra pushinta mano git repo, taliau pilnai atlik v0.3 versija, detaliai aprasyk ir palygink visu versiju veikimus readme faile“. Užfiksuota atskaita ir pasirinktos dvi kryptys: validavimo diagnostika bei teisingumo testų aprėptis. |
 
-v0.2 užklausa „gerai, dabar atlik v0.2“ pateikta „ChatGPT Codex“ 2026-12-02. Įgyvendintas Merkle medis, išplėstos bloko patikros, pridėta penkių kandidatų nuosekli paieška ir teisingumo testai. Pakeitimai tikrinti automatiniu testų rinkiniu, mažuoju pavyzdžiu ir dviem pilnais vykdymais. Šį variantą reikia užfiksuoti kaip v0.2 prieš pradedant v0.3 palyginimą.
+- **Priimta diagnostikos kryptis.** `chain.cpp` bendra finansinė patikra naudojama vykdant mokėjimą ir aiškinant likutį fonde. Klaidoje pateikiamos turima ir reikalinga suma, o atmetant transakciją bloke pateikiama jos pozicija. Bloko versijai ir sudėtingumui pateikiami atskiri pranešimai. Mažasis bandymas patvirtino pranešimą `turima=40, reikia=70`, o bendras palyginimas patvirtino tą pačią grandinės eigą.
+- **Priimta testų kryptis.** `tests.cpp` papildytas atidėto mokėjimo scenarijumi ir neteisingos grandinės nuorodos bandymu, kai kandidatas turi galiojantį PoW. `compare.ps1` tą patį testų rinkinį paleidžia su v0.2 ir v0.3 bei palygina išvestis. Abi versijos praėjo papildytus testus, todėl tai dokumentuoja esamų taisyklių aprėpties pagerėjimą.
+- **Atidėta kasimo optimizavimo kryptis.** Šiame etape nepakeistas antraštės maišos skaičiavimas. Spartos teiginiui reikėtų atskiro fiksuotų kandidatų matavimo bent penkis kartus, pateikiant vidurkį ir sklaidą.
+
+Naudoti šaltiniai – 2 užduoties aprašas ir anksčiau sukurta 1 užduoties maišos funkcija, susieta skiltyje apie serializaciją. Papildomų bibliotekų į projektą neįtraukta. Simuliacija naudoja sąskaitų modelį ir nuoseklų kasimą. Merkle bei PoW testai tikrina mokomojo modelio taisykles ir nesuteikia saugumo garantijų naudojant realias lėšas.

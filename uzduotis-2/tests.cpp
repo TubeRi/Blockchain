@@ -36,6 +36,36 @@ void testMerkle() {
     require(txRoot({leaves[1], leaves[0]}) != left, "Saknis nereaguoja i lapu tvarka");
 }
 
+void testDeferredPayment() {
+    using namespace chain;
+    const auto a = hash("A");
+    const auto b = hash("B");
+    const auto c = hash("C");
+    auto ledger = start({{"A", a, 0}, {"B", b, 0}, {"C", c, 200}});
+    const auto deferred = payment(a, b, 50, 1);
+    require(admit(deferred, ledger.state, {}).empty(), "Laukiantis mokejimas nepriimtas i fonda");
+
+    std::mt19937_64 rng(1701);
+    require(candidate(ledger, {deferred}, rng).transactions.empty(),
+            "Kandidatas itrauke mokejima be lesu");
+    const auto funding = payment(c, a, 100, 2);
+    auto block = candidate(ledger, {funding}, rng);
+    Search fundingSearch;
+    mine(block, fundingSearch, SearchLimit);
+    require(fundingSearch.found && accept(ledger, block).empty(), "Finansavimo blokas nepriimtas");
+
+    auto next = candidate(ledger, {deferred}, rng);
+    require(next.transactions.size() == 1 && next.transactions.front().id == deferred.id,
+            "Atidetas mokejimas netapo vykdomas gavus lesu");
+    Search nextSearch;
+    mine(next, nextSearch, SearchLimit);
+    require(nextSearch.found && accept(ledger, next).empty(), "Atideto mokejimo blokas nepriimtas");
+    require(ledger.blocks.size() == 3 && ledger.state.confirmed.size() == 2
+            && ledger.state.balances.at(a) == 50 && ledger.state.balances.at(b) == 50
+            && ledger.state.balances.at(c) == 100 && total(ledger.state.balances) == 200,
+            "Neteisinga busena po atideto mokejimo");
+}
+
 void testCompetition() {
     using namespace chain;
     const auto a = hash("A");
@@ -91,6 +121,7 @@ int main() {
         using namespace chain;
         testMerkle();
         testCompetition();
+        testDeferredPayment();
         const auto a = hash("A");
         const auto b = hash("B");
         const auto c = hash("C");
@@ -145,6 +176,10 @@ int main() {
         auto wrong = block;
         wrong.header.previousHash[0] = wrong.header.previousHash[0] == '0' ? '1' : '0';
         require(!accept(ledger, wrong).empty(), "Priimta neteisinga grandines nuoroda");
+        Search wrongLinkSearch;
+        mine(wrong, wrongLinkSearch, SearchLimit);
+        require(wrongLinkSearch.found && !accept(ledger, wrong).empty(),
+                "Priimta neteisinga nuoroda net su tinkamu PoW");
         wrong = block;
         wrong.transactions.front().id[0] = wrong.transactions.front().id[0] == '0' ? '1' : '0';
         require(!accept(ledger, wrong).empty(), "Priimta neteisinga saknis");
@@ -173,7 +208,7 @@ int main() {
         require(total(ledger.state.balances) == 350 && ledger.state.confirmed.size() == 1,
                 "Pazeista lesu arba transakciju apskaita");
         require(!admit(accepted, ledger.state, {}).empty(), "Pakartotinai priimta patvirtinta transakcija");
-        std::cout << "Visi v0.2 testai sekmingi.\n";
+        std::cout << "Visi bendri teisingumo testai sekmingi.\n";
         return 0;
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';
