@@ -1,0 +1,40 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" width="840" height="490" viewBox="0 0 840 490">
+<rect width="840" height="490" fill="#ffffff"/>
+<g font-family="sans-serif" fill="#172337" font-size="13">
+<text x="85" y="32" font-size="22" font-weight="bold">Hashing time by input size</text>
+<text x="440" y="470" text-anchor="middle">Input size (bytes)</text>
+<text x="20" y="230" transform="rotate(-90 20 230)" text-anchor="middle">One hash (ns)</text>
+<path d="M85 65 V410 H795" fill="none" stroke="#394a61"/>
+<text x="615" y="53" fill="#1544aa">v0.1</text>
+<text x="705" y="53" fill="#ac4215">v0.2</text>
+<path d='M85 410 H795' stroke='#dfe6ef'/><text x='76' y='414' text-anchor='end'>0</text>
+<path d='M85 341 H795' stroke='#dfe6ef'/><text x='76' y='345' text-anchor='end'>5600</text>
+<path d='M85 272 H795' stroke='#dfe6ef'/><text x='76' y='276' text-anchor='end'>11200</text>
+<path d='M85 203 H795' stroke='#dfe6ef'/><text x='76' y='207' text-anchor='end'>16800</text>
+<path d='M85 134 H795' stroke='#dfe6ef'/><text x='76' y='138' text-anchor='end'>22400</text>
+<path d='M85 65 H795' stroke='#dfe6ef'/><text x='76' y='69' text-anchor='end'>28000</text>
+<text x='85' y='434' text-anchor='middle'>0</text>
+<text x='227' y='434' text-anchor='middle'>1566</text>
+<text x='369' y='434' text-anchor='middle'>3131</text>
+<text x='511' y='434' text-anchor='middle'>4697</text>
+<text x='653' y='434' text-anchor='middle'>6262</text>
+<text x='795' y='434' text-anchor='middle'>7828</text>
+<polyline points='89.4443025038324,408.347080357143 89.6257026060296,408.238528571429 111.030914665304,400.1054 135.701328564129,390.956 164.271844660194,379.147266071429 195.654062340317,367.402726785714 463.03781297905,267.2640125 795,148.654983928571' fill='none' stroke='#1544aa' stroke-width='2'/>
+<path d='M89.4443025038324 408.375789285714 V408.281283928571' stroke='#1544aa'/><circle cx='89.4443025038324' cy='408.347080357143' r='3' fill='#1544aa'/>
+<path d='M89.6257026060296 408.272782142857 V408.203166071429' stroke='#1544aa'/><circle cx='89.6257026060296' cy='408.238528571429' r='3' fill='#1544aa'/>
+<path d='M111.030914665304 400.3814 V399.586421428571' stroke='#1544aa'/><circle cx='111.030914665304' cy='400.1054' r='3' fill='#1544aa'/>
+<path d='M135.701328564129 391.200703571429 V390.643035714286' stroke='#1544aa'/><circle cx='135.701328564129' cy='390.956' r='3' fill='#1544aa'/>
+<path d='M164.271844660194 380.107351785714 V377.415489285714' stroke='#1544aa'/><circle cx='164.271844660194' cy='379.147266071429' r='3' fill='#1544aa'/>
+<path d='M195.654062340317 368.140657142857 V366.894960714286' stroke='#1544aa'/><circle cx='195.654062340317' cy='367.402726785714' r='3' fill='#1544aa'/>
+<path d='M463.03781297905 271.812098214286 V256.270464285714' stroke='#1544aa'/><circle cx='463.03781297905' cy='267.2640125' r='3' fill='#1544aa'/>
+<path d='M795 151.312839285714 V145.612946428571' stroke='#1544aa'/><circle cx='795' cy='148.654983928571' r='3' fill='#1544aa'/>
+<polyline points='89.4443025038324,407.6220875 89.6257026060296,407.5686125 111.030914665304,397.272703571429 135.701328564129,385.242183928571 164.271844660194,371.505392857143 195.654062340317,356.591658928571 463.03781297905,230.651626785714 795,76.1505232142857' fill='none' stroke='#ac4215' stroke-width='2'/>
+<path d='M89.4443025038324 407.714005357143 V407.148328571429' stroke='#ac4215'/><circle cx='89.4443025038324' cy='407.6220875' r='3' fill='#ac4215'/>
+<path d='M89.6257026060296 407.605207142857 V407.537192857143' stroke='#ac4215'/><circle cx='89.6257026060296' cy='407.5686125' r='3' fill='#ac4215'/>
+<path d='M111.030914665304 397.377805357143 V397.143082142857' stroke='#ac4215'/><circle cx='111.030914665304' cy='397.272703571429' r='3' fill='#ac4215'/>
+<path d='M135.701328564129 385.628830357143 V384.196833928571' stroke='#ac4215'/><circle cx='135.701328564129' cy='385.242183928571' r='3' fill='#ac4215'/>
+<path d='M164.271844660194 372.009339285714 V370.903121428571' stroke='#ac4215'/><circle cx='164.271844660194' cy='371.505392857143' r='3' fill='#ac4215'/>
+<path d='M195.654062340317 357.237794642857 V355.996903571429' stroke='#ac4215'/><circle cx='195.654062340317' cy='356.591658928571' r='3' fill='#ac4215'/>
+<path d='M463.03781297905 233.260196428571 V228.067946428571' stroke='#ac4215'/><circle cx='463.03781297905' cy='230.651626785714' r='3' fill='#ac4215'/>
+<path d='M795 77.5265803571428 V74.4080267857143' stroke='#ac4215'/><circle cx='795' cy='76.1505232142857' r='3' fill='#ac4215'/>
+</g></svg>
