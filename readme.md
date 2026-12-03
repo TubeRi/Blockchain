@@ -203,7 +203,7 @@ grąžinti keturias 16 hex skaitmenų dalis, išsaugant pradinius nulius
 - **Kokia to kaina.** Patobulinta versija su visu 7 828 baitų failu buvo apie 28 % lėtesnė pagal vidutinį vienos maišos skaičiavimo laiką. Abi versijos išlaikė formatą ir determinizmą.
 - **Ką parodė kolizijų ir pirminių atvaizdžių bandymai.** Atsitiktiniuose ir struktūruotuose rinkiniuose kolizijų neaptikta. Mažoje kandidatų aibėje abi versijos leido greitai rasti etaloną atitinkančią įvestį. Naudingos lyginimui maišos reikšmės šiame darbe yra atkuriamos iš tų pačių baitų. Šie eksperimentai neįrodo atsparumo kolizijoms ar pirminių atvaizdžių paieškai.
 - **Apribojimai.** Abi komandinės eilutės versijos visą įvestį laiko atmintyje. 100 MiB riba tikrinama po nuskaitymo. Spartos bandymas atliktas viename kompiuteryje su vienu fiksuotu tekstu. Rezultatų negalima perkelti kitai aplinkai be pakartotinių matavimų.
-- **DI indėlis.** Individualiame darbe v0.1 buvo pradinė autoriaus C++ realizacija. Su „ChatGPT Codex“ pagalba v0.2 pridėti du galutinio maišymo raundai. 2026-12-03 su tuo pačiu įrankiu pagal pateiktą užduoties ištrauką sukurta eksperimentų programa, atkūrimo skriptas ir grafikai. Šiame eksperimente abi maišos realizacijos išsaugotos tokios pačios, kad palyginimas būtų su pradinėmis versijomis.
+- **DI indėlis.** Individualiame darbe v0.1 buvo pradinė realizacija. Naudojau codex'o pagalba v0.2 pridėti du galutinio maišymo raundai. DI taip pat buvo naudotas padedant rašyti analizę ir atliekant testus. 
 
 ## Papildoma užduotis (+0,25). Palyginimas su MD5, SHA-1 ir SHA-256
 
